@@ -1,0 +1,54 @@
+
+name: Build Zekerny APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Create Android project
+        run: flutter create --platforms=android .
+
+      - name: Add Android permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          permissions = [
+              'ACCESS_COARSE_LOCATION',
+              'ACCESS_FINE_LOCATION',
+              'POST_NOTIFICATIONS',
+              'RECEIVE_BOOT_COMPLETED'
+          ]
+          for permission in permissions:
+              line = f'<uses-permission android:name="android.permission.{permission}" />'
+              if line not in s:
+                  s = s.replace('<application', line + '\n    <application', 1)
+          p.write_text(s)
+          PY
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: zekerny-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
